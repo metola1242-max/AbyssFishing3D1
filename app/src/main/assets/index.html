@@ -30,6 +30,10 @@ button{border:1px solid #ffffff55;border-radius:16px;padding:15px 22px;backgroun
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>
+if(typeof THREE === "undefined"){
+ document.body.innerHTML = "<h2 style='color:white;text-align:center;margin-top:100px'>3D MOTOR YÜKLENEMEDİ. İNTERNET BAĞLANTISINI KONTROL ET.</h2>";
+}
+</script>
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x79c9ed);
 scene.fog=new THREE.Fog(0x79c9ed,45,125);
