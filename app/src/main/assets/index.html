@@ -42,7 +42,6 @@ const $=id=>document.getElementById(id);
 let save={};try{save=JSON.parse(localStorage.getItem("abyssFishingSaveV10"))||{}}catch(e){}
 let coins=save.coins??100,level=save.level??1,xp=save.xp??0,owned=save.owned||[0],currentRod=save.currentRod??0,caught=save.caught||[],boatLevel=save.boatLevel??0;
 let state="idle",biteTimer=null,started=false;
-// Başlatma düğmesini 3D sahnesi kurulmadan önce bağla.
 window.startGame=function(){
  if(!window.THREE){msg("3D motoru yüklenemedi. İnternet bağlantını kontrol edip uygulamayı yeniden aç.");return;}
  started=true;
@@ -97,7 +96,8 @@ const waterGeo=new THREE.PlaneGeometry(190,190,190,190);
 const waterMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uSun:{value:new THREE.Vector3(-.5,.8,.35).normalize()}},
 vertexShader:`uniform float uTime; varying vec3 vWorldPosition; varying vec2 vUv; void main(){vUv=uv;vec3 p=position;p.z+=sin(p.x*.095+uTime*1.15)*.22+cos(p.y*.12+uTime*1.35)*.14+sin((p.x+p.y)*.075+uTime*.8)*.11+cos(p.x*.25-p.y*.2+uTime*1.8)*.035;vec4 w=modelMatrix*vec4(p,1.);vWorldPosition=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
 fragmentShader:`uniform float uTime;uniform vec3 uSun;varying vec3 vWorldPosition;varying vec2 vUv;void main(){vec3 V=normalize(cameraPosition-vWorldPosition);vec3 N=normalize(cross(dFdx(vWorldPosition),dFdy(vWorldPosition)));if(!gl_FrontFacing)N=-N;float fres=pow(1.-max(dot(N,V),0.),3.);float dif=max(dot(N,normalize(uSun)),0.);vec3 R=reflect(-normalize(uSun),N);float spec=pow(max(dot(R,V),0.),100.);float streak=sin(vWorldPosition.x*.8+vWorldPosition.z*.55+uTime*1.4);streak=smoothstep(.72,.98,streak);float glitter=sin(vWorldPosition.x*2.1+vWorldPosition.z*1.7+uTime*2.2);glitter=smoothstep(.94,1.,glitter);float far=smoothstep(2.,65.,length(vWorldPosition.xz));vec3 shallow=vec3(.015,.56,.66),deep=vec3(.006,.075,.22);vec3 col=mix(shallow,deep,far*.86);col=mix(col,vec3(.38,.78,.88),fres*.52);col+=vec3(.18,.3,.32)*dif*.25;col+=vec3(1.,.91,.72)*spec*1.45;col+=vec3(.4,.82,.95)*streak*.13+vec3(.65,.9,1.)*glitter*.22;gl_FragColor=vec4(col,1.);}`,side:THREE.DoubleSide});
-const water=new THREE.Mesh(waterGeo,waterMat);water.rotation.x=-Math.PI/2;scene.add(water);
+// Eksik kalan su mesh'i oluşturma satırları tamamlandı.
+const water=new THREE.Mesh(waterGeo,waterMat);water.rotation.x=-Math.PI/2;water.position.y=-.25;water.receiveShadow=true;scene.add(water);
 
 // Uzak deniz ufku ve güzel adalar: katmanlı kıyı, kum, kaya, çim, palmiye ve ağaç kümeleri
 function makePalm(parent,x,z,s=1){
@@ -107,22 +107,49 @@ function makePalm(parent,x,z,s=1){
 }
 function makeIsland(x,z,s,kind=0){
  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
- // ana ada kütlesi ve açık renkli kum halkası
  ball(g,0,-.85,0,7.4,2.1,5.7,0x876c4b);
  ball(g,0,-.30,0,7.1,1.25,5.45,0x4b8051);
  ball(g,0,-.02,0,6.1,.55,4.55,0x34764c);
- // kıyıdaki kum şeridi
  for(let a=0;a<24;a++){let t=a*Math.PI*2/24;let r=5.7;ball(g,Math.cos(t)*r,-.03,Math.sin(t)*r*.78,.75,.16,.48,0xd9c18b);}
- // kayalık burunlar
  for(let a=0;a<9;a++){let t=a*.72;let r=5.5;ball(g,Math.cos(t)*r,-.12,Math.sin(t)*r*.8,.75,.55,.65,0x777c78);}
- // bitki örtüsü
  for(let j=0;j<14;j++){let a=j*2.399;let r=1.0+(j%4)*.82;let tx=Math.cos(a)*r,tz=Math.sin(a)*r*.75;ball(g,tx,.48,tz,.9,.75,.8,j%3===0?0x285f3e:0x367d4a);if(j%3===0)makePalm(g,tx,tz,.65+(j%2)*.2);}
- // küçük tropik ağaçlar
  for(let j=0;j<5;j++){let tx=(j-2)*1.25,tz=(j%2?1.2:-1.1);cyl(g,tx,.75,tz,.10,.15,1.5,0x79573d,10);ball(g,tx,1.65,tz,.85,.65,.8,0x286b43);}
- // adanın zirvesinde küçük kayalık tepe
  if(kind===1){ball(g,-1,1.05,-.4,2.4,1.6,2.0,0x777b77);ball(g,-1,2.1,-.4,1.3,.25,1.1,0xddd8ca);}
 }
 makeIsland(-27,-35,1.25,1);makeIsland(0,-43,1.45,0);makeIsland(29,-34,1.15,1);makeIsland(48,-53,.85,0);
+
+// İstanbul Boğazı silüeti: Galata Kulesi, köprü, cami kubbeleri ve minareler.
+// Uzak kıyı görünümü olarak eklenir; mevcut tropik adalar ve oyun alanı korunur.
+function makeIstanbul(){
+ const city=new THREE.Group();city.position.set(0,-.15,-78);scene.add(city);
+ box(city,0,.12,0,78,.28,3.2,0x8a9b9b);
+ for(let i=0;i<17;i++){
+  const x=-36+i*4.5,h=2.2+(i%5)*.55;
+  box(city,x,.25+h/2,-.7,3.4,h,2.3,[0xc9b9a2,0xb5a99b,0xd4c6ad][i%3]);
+  box(city,x,.25+h+.08,-.7,3.55,.16,2.45,0x7e7770);
+ }
+ // Galata Kulesi
+ const tower=new THREE.Group();tower.position.set(-17,.25,1.1);city.add(tower);
+ cyl(tower,0,2.4,0,1.05,1.2,4.3,0xb7a58c,16);
+ cyl(tower,0,4.55,0,1.22,1.05,.38,0x786d60,16);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(1.05,1.65,16),mat(0x65584e));roof.position.y=5.55;tower.add(roof);
+ // Köprü ayakları ve kemer görünümü
+ for(const x of [-27,27]){
+  box(city,x,2.0,2.2,.8,4,1,0x9a958b);
+  box(city,x,4.05,2.2,1.6,.35,1.25,0x777f80);
+ }
+ box(city,0,4.0,2.2,55,.28,.55,0x8c9290);
+ for(let x=-25;x<=25;x+=2.5)box(city,x,4.35,2.2,.08,.55,.08,0x747f82);
+ // Büyük cami, merkezi kubbe ve dört minare
+ const mosque=new THREE.Group();mosque.position.set(13,.25,1.0);city.add(mosque);
+ box(mosque,0,1.2,0,9,2.2,6,0xd7c9ae);
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(3.0,24,16,0,Math.PI*2,0,Math.PI/2),mat(0x8e9692));dome.scale.y=.75;dome.position.y=2.3;mosque.add(dome);
+ for(const x of [-5,5])for(const z of [-2.5,2.5]){
+  cyl(mosque,x,3.5,z,.18,.28,6.5,0xd7c9ae,12);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.2,.9,12),mat(0x7b817e));tip.position.set(x,6.95,z);mosque.add(tip);
+ }
+}
+makeIstanbul();
 
 // Tekne
 const boat=new THREE.Group();scene.add(boat);boat.position.set(0,.08,1);
@@ -136,7 +163,7 @@ box(boat,0,1.37,1.57,2.95,.055,.055,0xe6e5dc);box(boat,0,1.08,.75,1.2,.16,.42,0x
 cyl(boat,-1.08,1.16,.45,.22,.18,.4,0x9ba9a8);cyl(boat,-1.08,1.37,.45,.23,.23,.045,0xd0d8d4);
 function applyBoatUpgrade(){let s=1+boatLevel*.018;boat.scale.set(s,1+boatLevel*.01,s)}
 
-// Chibi balıkçı: daha doğal anatomi, eklemli kollar, ayrı parmaklar ve başparmakla kavrama
+// Chibi balıkçı
 const character=new THREE.Group();boat.add(character);character.position.set(.62,1.65,.25);
 function cball(x,y,z,sx,sy,sz,c){return ball(character,x,y,z,sx,sy,sz,c)}
 const skin=mat(0xe7b38e,.82),hoodie=mat(0xe9dfca,.9),vest=mat(0x647b4a,.8),pants=mat(0x806a55,.9),boot=mat(0x47734b,.75),beard=mat(0x49342c,.95),hat=mat(0xb58d53,.85);
@@ -146,8 +173,6 @@ cball(0,.08,0,.43,.48,.31,0xe9dfca);cball(0,.08,.23,.39,.43,.15,0x657b4b);
 box(character,-.23,.08,.385,.13,.23,.035,0x405b3b);box(character,.23,.08,.385,.13,.23,.035,0x405b3b);
 box(character,0,-.13,.40,.12,.10,.035,0xc9a76b);
 cyl(character,0,.49,0,.16,.16,.18,0xe8b78f);
-
-// Omuzdan dirseğe, dirsekten bileğe ayrı segmentler
 function makeArm(side){
  const pivot=new THREE.Group();pivot.position.set(side*.39,.34,0);character.add(pivot);
  ball(pivot,0,-.13,0,.145,.22,.15,0xe8dfca);
@@ -155,16 +180,13 @@ function makeArm(side){
  ball(elbow,0,-.12,0,.115,.20,.12,0xe7b38e);
  const wrist=new THREE.Group();wrist.position.set(0,-.26,.025);elbow.add(wrist);
  ball(wrist,0,-.035,.025,.105,.105,.10,0xe7b38e);
- // Avuç içi: yassı, yuvarlak ama el formunda
  ball(wrist,0,-.13,.09,.13,.115,.075,0xe7b38e);
- // Dört ayrı parmak; hafif kıvrımlı, farklı uzunluklarda
  for(let f=0;f<4;f++){
   let x=(f-1.5)*.064,len=[.105,.14,.13,.095][f];
   let finger=ball(wrist,x,-.205,.145,.027,len,.033,0xe7b38e);
   finger.rotation.z=(f-1.5)*-.09;
   let tip=ball(wrist,x,-.205-len*.78,.15,.025,.035,.03,0xe7b38e);
  }
- // Başparmak yandan içeri kıvrılır
  let thumb=ball(wrist,side*.125,-.12,.15,.045,.105,.045,0xe7b38e);
  thumb.rotation.z=side*-.62;
  return {pivot,elbow,wrist};
@@ -183,7 +205,7 @@ ball(head,0,-.22,.29,.32,.23,.20,0x49342c);ball(head,-.20,-.14,.32,.13,.17,.14,0
 ball(head,-.10,-.04,.43,.13,.055,.05,0x382720);ball(head,.10,-.04,.43,.13,.055,.05,0x382720);
 cyl(head,0,.52,0,.40,.40,.30,0x987044);ball(head,0,.70,0,.58,.105,.48,0xb58d53);cyl(head,0,.60,0,.42,.42,.06,0x4b4036);
 
-// Olta modeli elde
+// Olta modeli
 const palette=[0x9b7045,0x5d718b,0xb9c5ce,0x276fa4,0x20a6c5,0x304e70,0x9a4435,0x28a58c,0x34465c,0xe1b54b,0x397b9a,0x171e30,0x1a668e,0x8d2e39,0x8b5ab2,0x3d3b61,0x7c9ab5,0x9e513e,0x177d9b,0x161e3c,0x6e513d,0x963f56,0x56a4c5,0x7bc8b8,0x292c47,0x8a6544,0x236c82,0x9d7745,0x4a5e72,0x4b8b9a,0x83533f,0x5e729c,0x2c8a9c,0x4e6a7b,0x9a6344,0x274e78,0x654d91,0x3a8b78,0x4a3b69,0x152b48,0x7e8c4b,0x567c59,0x9b5c45,0x4c8796,0x98784c,0x315c7b,0x9b9fc0,0x3d9eac,0x7454a5,0x2c3d68,0xd5a82f,0x71d9e6,0xaaa4f4,0xf4a83a,0xd94c48,0x5ee3c0,0xf1e6a2,0x8d79e8,0x272b43,0xffffff];
 function rodColor(i){return "#"+palette[i].toString(16).padStart(6,"0")}
 const rodGroup=new THREE.Group();right.wrist.add(rodGroup);rodGroup.position.set(.0,-.18,.18);rodGroup.rotation.z=-.22;rodGroup.scale.set(1.15,1.15,1.15);
