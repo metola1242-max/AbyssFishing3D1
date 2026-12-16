@@ -240,10 +240,10 @@ renderer.domElement.addEventListener("pointerup",endTouch);renderer.domElement.a
 // Karakter animasyonu
 let anim="idle",animStart=0;function setAnim(a){anim=a;animStart=performance.now()/1000}
 function updateCharacter(t){let d=t-animStart;character.position.y=1.65+Math.sin(t*1.8)*.025;character.rotation.y=Math.sin(t*.65)*.025;
- if(anim==="cast"){rightArm.pivot.rotation.x=-.65+Math.sin(d*5)*.06;right.elbow.rotation.x=-.35;rodGroup.rotation.z=-.3;if(d>1.2)setAnim("waiting")}
- else if(anim==="waiting"){rightArm.pivot.rotation.x=-.28+Math.sin(t*2)*.025;right.elbow.rotation.x=-.12;rodGroup.rotation.z=-.18}
- else if(anim==="reel"){rightArm.pivot.rotation.x=-.85+Math.sin(d*12)*.18;right.elbow.rotation.x=-.5+Math.sin(d*12)*.12;left.pivot.rotation.x=-.3+Math.sin(d*12+1)*.12;rodGroup.rotation.z=-.3+Math.sin(d*12)*.08;if(d>1.7)setAnim("idle")}
- else{rightArm.pivot.rotation.x=0;right.elbow.rotation.x=0;left.pivot.rotation.x=0;left.elbow.rotation.x=0;rodGroup.rotation.z=-.18}
+ if(anim==="cast"){rightArm.rotation.x=-.65+Math.sin(d*5)*.06;right.elbow.rotation.x=-.35;rodGroup.rotation.z=-.3;if(d>1.2)setAnim("waiting")}
+ else if(anim==="waiting"){rightArm.rotation.x=-.28+Math.sin(t*2)*.025;right.elbow.rotation.x=-.12;rodGroup.rotation.z=-.18}
+ else if(anim==="reel"){rightArm.rotation.x=-.85+Math.sin(d*12)*.18;right.elbow.rotation.x=-.5+Math.sin(d*12)*.12;left.pivot.rotation.x=-.3+Math.sin(d*12+1)*.12;rodGroup.rotation.z=-.3+Math.sin(d*12)*.08;if(d>1.7)setAnim("idle")}
+ else{rightArm.rotation.x=0;right.elbow.rotation.x=0;left.pivot.rotation.x=0;left.elbow.rotation.x=0;rodGroup.rotation.z=-.18}
 }
 const bobber=ball(boat,2.1,.35,.5,.09,.16,.09,0xff5148);bobber.visible=false;
 $("cast").onclick=()=>{if(!started)return;if(state==="idle"){state="waiting";$("cast").textContent="⏳ BEKLE";msg("Oltan denizde... Balığın ısırmasını bekle!");bobber.visible=true;setAnim("cast");biteTimer=setTimeout(()=>{if(state!=="waiting")return;state="bite";$("cast").textContent="🎣 ÇEK!";msg("🔔 BALIK ISIRDI! Hemen oltayı çek!")},2500+Math.random()*4500)}
