@@ -28,7 +28,7 @@ button:active{transform:scale(.96)}
 </head>
 <body>
 <div id="game"></div>
-<div id="startScreen"><h1>ABYSS<br>FISHING 3D</h1><p>Derin denizlere açıl. Nadir balıkları yakala, özel oltaları keşfet ve tekneni geliştir.</p><button id="startButton">OYUNA BAŞLA</button><p>🎣 Balık tut · 🐟 Koleksiyon yap · 🚤 Tekneni geliştir</p></div>
+<div id="startScreen"><h1>ABYSS<br>FISHING 3D</h1><p>Derin denizlere açıl. Nadir balıkları yakala, özel oltaları keşfet ve tekneni geliştir.</p><button id="startButton" onclick="startGame()">OYUNA BAŞLA</button><p>🎣 Balık tut · 🐟 Koleksiyon yap · 🚤 Tekneni geliştir</p></div>
 <div id="top"><div class="stat">🪙 <span id="coins">100</span></div><div class="stat">⭐ Seviye <span id="level">1</span></div><div class="stat">🎣 <span id="rodname">Başlangıç</span></div></div>
 <div id="hint">Açık Deniz · Balıkçı Limanı</div><div id="cameraHelp">☝️ Sürükle: Kamera · 🤏 Zoom</div><div id="message">Denize hoş geldin!</div>
 <div id="buttons"><button id="cast">🎣 OLTA AT</button><button onclick="openPanel('shop')">🛒 Oltacı</button><button onclick="openPanel('inventory')">🎒 Envanter</button><button onclick="openPanel('market')">🐟 Balık Pazarı</button><button onclick="openPanel('boatPanel')">🚤 Tekne</button></div>
@@ -42,6 +42,20 @@ const $=id=>document.getElementById(id);
 let save={};try{save=JSON.parse(localStorage.getItem("abyssFishingSaveV10"))||{}}catch(e){}
 let coins=save.coins??100,level=save.level??1,xp=save.xp??0,owned=save.owned||[0],currentRod=save.currentRod??0,caught=save.caught||[],boatLevel=save.boatLevel??0;
 let state="idle",biteTimer=null,started=false;
+// Başlatma düğmesini 3D sahnesi kurulmadan önce bağla.
+window.startGame=function(){
+ if(!window.THREE){msg("3D motoru yüklenemedi. İnternet bağlantını kontrol edip uygulamayı yeniden aç.");return;}
+ started=true;
+ $("startScreen").style.display="none";
+ msg("Deniz seni bekliyor! Kamerayı parmağınla çevirebilirsin.");
+};
+window.addEventListener("error",function(e){
+ const m=(e&&e.message)?e.message:"Bilinmeyen oyun hatası";
+ const box=$("message");if(box)box.textContent="Oyun hatası: "+m;
+});
+window.addEventListener("unhandledrejection",function(e){
+ const box=$("message");if(box)box.textContent="Yükleme hatası: "+(e.reason&&e.reason.message?e.reason.message:String(e.reason));
+});
 const marketNames=["Başlangıç Oltası","Kıyı Ustası","Gümüş Kamış","Deniz Avcısı","Mavi Ufuk","Derinlik","Fırtına","Mercan Kırıcı","Kaptan","Altın Kamış","Akıntı","Kara İnci","Okyanus","Kılıç Dişi","Leviathan","Hayalet Kamış","Kutup Yıldızı","Ejderha","Poseidon","Abyss Efsanesi"];
 const seaNames=["Batık Gemi","Korsan Kamışı","Deniz Kızı","Fosfor Kamışı","Kara Akıntı","Fırtına Avcısı","Derin Deniz","Mavi Ejder","Hayalet Olta","Kayıp Kaptan","Mercan Efsanesi","Karanlık Su","Buzul Kamışı","Kralın Oltası","Deniz Canavarı","Girdap","Yıldız Tozu","Kayıp Hazine","Poseidon'un Hediyesi","Abyss Avcısı"];
 const questNames=["Acemi Usta","Liman Kahramanı","Levrek Avcısı","Kaptan Ödülü","Mercan Koruyucusu","Derinlik Kaşifi","Hazine Avcısı","Deniz Efsanesi","Usta Balıkçı","Büyük Şampiyon"];
@@ -170,4 +184,54 @@ ball(head,-.10,-.04,.43,.13,.055,.05,0x382720);ball(head,.10,-.04,.43,.13,.055,.
 cyl(head,0,.52,0,.40,.40,.30,0x987044);ball(head,0,.70,0,.58,.105,.48,0xb58d53);cyl(head,0,.60,0,.42,.42,.06,0x4b4036);
 
 // Olta modeli elde
-const palette=[0x9b7045,0x5d718b,0xb9c
+const palette=[0x9b7045,0x5d718b,0xb9c5ce,0x276fa4,0x20a6c5,0x304e70,0x9a4435,0x28a58c,0x34465c,0xe1b54b,0x397b9a,0x171e30,0x1a668e,0x8d2e39,0x8b5ab2,0x3d3b61,0x7c9ab5,0x9e513e,0x177d9b,0x161e3c,0x6e513d,0x963f56,0x56a4c5,0x7bc8b8,0x292c47,0x8a6544,0x236c82,0x9d7745,0x4a5e72,0x4b8b9a,0x83533f,0x5e729c,0x2c8a9c,0x4e6a7b,0x9a6344,0x274e78,0x654d91,0x3a8b78,0x4a3b69,0x152b48,0x7e8c4b,0x567c59,0x9b5c45,0x4c8796,0x98784c,0x315c7b,0x9b9fc0,0x3d9eac,0x7454a5,0x2c3d68,0xd5a82f,0x71d9e6,0xaaa4f4,0xf4a83a,0xd94c48,0x5ee3c0,0xf1e6a2,0x8d79e8,0x272b43,0xffffff];
+function rodColor(i){return "#"+palette[i].toString(16).padStart(6,"0")}
+const rodGroup=new THREE.Group();right.wrist.add(rodGroup);rodGroup.position.set(.0,-.18,.18);rodGroup.rotation.z=-.22;rodGroup.scale.set(1.15,1.15,1.15);
+function updateRodModel(){
+ while(rodGroup.children.length){let o=rodGroup.children[0];rodGroup.remove(o);o.traverse(n=>{if(n.geometry)n.geometry.dispose()})}
+ let i=currentRod,c=palette[i],accent=palette[(i*7+13)%60],length=2.45+(i%5)*.12;
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.045,length,14),mat(c,.3,.35));shaft.rotation.z=-.32;shaft.position.set(0,length*.48,0);rodGroup.add(shaft);
+ cyl(rodGroup,0,.17,.04,.085,.095,.48,i%3===0?0x68442e:c,16);
+ ball(rodGroup,.12,.43,.13,.17,.17,.10,0x282a32);ball(rodGroup,.12,.43,.22,.08,.08,.035,accent);
+ for(let j=0;j<3+(i%5);j++){let ring=cyl(rodGroup,0,.65+j*.24,0,.055,.055,.025,accent,12);ring.rotation.z=-.32}
+ if(i>=20){ball(rodGroup,.04,.78,.07,.09,.09,.08,accent);ball(rodGroup,0,1.02,.045,.10,.07,.05,accent)}
+ if(i>=50){let glow=new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:1.7});ball(rodGroup,0,length+.06,0,.11,.14,.11,glow)}
+ rodGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,length,0),new THREE.Vector3(.42,-.55,0)]),new THREE.LineBasicMaterial({color:0xffffff})));
+}
+updateRodModel();
+
+// Su altı balıkları
+const fishGroups=[];
+function makeFish(color){const g=new THREE.Group();ball(g,0,0,0,.48,.22,.18,color);const tail=ball(g,-.5,0,0,.22,.2,.06,color);ball(g,.18,.08,.15,.045,.045,.035,0xffffff);ball(g,.19,.08,.18,.02,.025,.02,0x111111);g.userData.tail=tail;return g}
+for(let i=0;i<48;i++){let f=makeFish([0xffa33c,0xffd34e,0x47d5cf,0xf27883,0x9e8bff,0x52d77c][i%6]);f.position.set((Math.random()-.5)*30,-1-Math.random()*3,-7-Math.random()*25);f.userData.phase=Math.random()*6;f.userData.speed=.3+Math.random()*.7;scene.add(f);fishGroups.push(f)}
+
+// Kamera dokunmatik kontroller
+let camAngle=0,camPitch=1.12,camDistance=14.4;const camTarget=new THREE.Vector3(0,1.2,0);
+function updateCamera(){camPitch=Math.max(.25,Math.min(1.35,camPitch));camDistance=Math.max(7,Math.min(24,camDistance));camera.position.set(camTarget.x+camDistance*Math.sin(camPitch)*Math.sin(camAngle),camTarget.y+camDistance*Math.cos(camPitch),camTarget.z+camDistance*Math.sin(camPitch)*Math.cos(camAngle));camera.lookAt(camTarget)}updateCamera();
+const touches=new Map();let lastX=0,lastY=0,pinch=0;
+function pinchDistance(){let p=[...touches.values()];return p.length<2?0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}
+renderer.domElement.addEventListener("pointerdown",e=>{touches.set(e.pointerId,{x:e.clientX,y:e.clientY});renderer.domElement.setPointerCapture(e.pointerId);if(touches.size===1){lastX=e.clientX;lastY=e.clientY}else if(touches.size===2)pinch=pinchDistance()});
+renderer.domElement.addEventListener("pointermove",e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===1){camAngle-=(e.clientX-lastX)*.008;camPitch+=(e.clientY-lastY)*.006;updateCamera();lastX=e.clientX;lastY=e.clientY}else if(touches.size===2){let d=pinchDistance();if(d>0&&pinch>0){camDistance*=pinch/d;updateCamera()}pinch=d}});
+function endTouch(e){touches.delete(e.pointerId);pinch=touches.size===2?pinchDistance():0;if(touches.size===1){let p=[...touches.values()][0];lastX=p.x;lastY=p.y}}
+renderer.domElement.addEventListener("pointerup",endTouch);renderer.domElement.addEventListener("pointercancel",endTouch);
+
+// Karakter animasyonu
+let anim="idle",animStart=0;function setAnim(a){anim=a;animStart=performance.now()/1000}
+function updateCharacter(t){let d=t-animStart;character.position.y=1.65+Math.sin(t*1.8)*.025;character.rotation.y=Math.sin(t*.65)*.025;
+ if(anim==="cast"){rightArm.pivot.rotation.x=-.65+Math.sin(d*5)*.06;right.elbow.rotation.x=-.35;rodGroup.rotation.z=-.3;if(d>1.2)setAnim("waiting")}
+ else if(anim==="waiting"){rightArm.pivot.rotation.x=-.28+Math.sin(t*2)*.025;right.elbow.rotation.x=-.12;rodGroup.rotation.z=-.18}
+ else if(anim==="reel"){rightArm.pivot.rotation.x=-.85+Math.sin(d*12)*.18;right.elbow.rotation.x=-.5+Math.sin(d*12)*.12;left.pivot.rotation.x=-.3+Math.sin(d*12+1)*.12;rodGroup.rotation.z=-.3+Math.sin(d*12)*.08;if(d>1.7)setAnim("idle")}
+ else{rightArm.pivot.rotation.x=0;right.elbow.rotation.x=0;left.pivot.rotation.x=0;left.elbow.rotation.x=0;rodGroup.rotation.z=-.18}
+}
+const bobber=ball(boat,2.1,.35,.5,.09,.16,.09,0xff5148);bobber.visible=false;
+$("cast").onclick=()=>{if(!started)return;if(state==="idle"){state="waiting";$("cast").textContent="⏳ BEKLE";msg("Oltan denizde... Balığın ısırmasını bekle!");bobber.visible=true;setAnim("cast");biteTimer=setTimeout(()=>{if(state!=="waiting")return;state="bite";$("cast").textContent="🎣 ÇEK!";msg("🔔 BALIK ISIRDI! Hemen oltayı çek!")},2500+Math.random()*4500)}
+else if(state==="waiting"){clearTimeout(biteTimer);state="idle";$("cast").textContent="🎣 OLTA AT";bobber.visible=false;setAnim("idle");msg("Oltanı geri çektin.")}
+else if(state==="bite"){state="idle";$("cast").textContent="🎣 OLTA AT";bobber.visible=false;setAnim("reel");catchFish()}};
+function animate(){requestAnimationFrame(animate);const t=performance.now()/1000;waterMat.uniforms.uTime.value=t;boat.position.y=.08+Math.sin(t*1.3)*.055;boat.rotation.z=Math.sin(t*.7)*.012;boat.rotation.x=Math.cos(t*.6)*.01;
+ fishGroups.forEach(f=>{f.position.x+=Math.sin(t+f.userData.phase)*.003*f.userData.speed;f.position.z+=Math.cos(t*.6+f.userData.phase)*.002;f.position.y+=Math.sin(t*2+f.userData.phase)*.0015;f.rotation.y=Math.sin(t+f.userData.phase)*.15;f.userData.tail.rotation.y=Math.sin(t*7+f.userData.phase)*.6});
+ updateCharacter(t);if(bobber.visible)bobber.position.y=.35+Math.sin(t*3)*.07;renderer.render(scene,camera)}
+animate();applyBoatUpgrade();persist();
+window.addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
