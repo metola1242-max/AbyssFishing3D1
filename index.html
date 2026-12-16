@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ABYSS FISHING 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#031426;color:#fff;font-family:Arial,sans-serif}
+#scene{position:absolute;inset:0}canvas{display:block}
+.hud{position:absolute;inset:0;pointer-events:none;padding:14px;display:flex;flex-direction:column;justify-content:space-between}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.brand,.stat,.panel{background:linear-gradient(135deg,#071d32dd,#0b3550dd);border:1px solid #4bc5d866;border-radius:13px;padding:9px 13px;box-shadow:0 5px 22px #0005}
+.brand{font-weight:900;letter-spacing:2px;color:#75e5ff}.brand small{display:block;font-size:9px;color:#b4d9e6;letter-spacing:3px;margin-top:3px}
+.stats{display:flex;gap:7px}.stat{font-size:12px;color:#bcefff}.stat b{color:#ffd76b}
+.bottom{display:flex;justify-content:space-between;align-items:end;gap:8px}
+.panel{pointer-events:auto;max-width:55%;font-size:12px;color:#c9e9f4}
+button{pointer-events:auto;border:0;border-radius:12px;padding:13px 19px;font-weight:900;color:#062033;background:linear-gradient(135deg,#8af2ff,#22b8d4);box-shadow:0 5px 18px #001a2b99;font-size:14px}
+button:active{transform:scale(.96)}button.secondary{background:linear-gradient(135deg,#ffe69a,#e7a83b)}
+#cast{min-width:130px}#toast{position:absolute;left:50%;top:25%;transform:translateX(-50%);background:#071e32ee;border:1px solid #65dff0;border-radius:14px;padding:12px 18px;text-align:center;display:none;max-width:85%;font-weight:bold}
+#catch{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#00101b99;pointer-events:auto}
+.catchcard{background:linear-gradient(145deg,#092c45,#061629);border:2px solid #6eeaff;border-radius:20px;padding:24px;text-align:center;min-width:230px;box-shadow:0 0 45px #36cfff55}
+.catchcard h2{color:#ffe18a;margin:5px}.catchcard p{color:#c4eaf5}
+#menu{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:600px){.hud{padding:8px}.brand{font-size:12px;padding:7px}.brand small{font-size:7px}.stat{font-size:10px;padding:7px}.panel{font-size:10px;padding:7px;max-width:48%}button{padding:11px 13px;font-size:12px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div class="hud">
+ <div class="top">
+  <div class="brand">ABYSS FISHING 3D<small>İLK DERİNLİKLER</small></div>
+  <div class="stats"><div class="stat">🪙 <b id="coins">250</b></div><div class="stat">🐟 <b id="count">0</b></div><div class="stat">⭐ Seviye <b id="level">1</b></div></div>
+ </div>
+ <div class="bottom">
+  <div class="panel" id="hint">Açık denize hoş geldin! Oltanı at ve ilk balığını yakala.</div>
+  <div id="menu"><button class="secondary" onclick="openPanel('bag')">ÇANTA</button><button class="secondary" onclick="openPanel('shop')">MAĞAZA</button><button id="cast" onclick="castLine()">🎣 OLTA AT</button></div>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="catch"><div class="catchcard"><div style="font-size:42px">🐠</div><h2 id="fishName">Balık!</h2><p id="fishInfo"></p><button onclick="closeCatch()">HARİKA!</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x83c9dc); scene.fog=new THREE.Fog(0x83c9dc,22,90);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,180); camera.position.set(0,7,13); camera.lookAt(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; document.querySelector('#scene').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc9f5ff,0x12354b,2));
+const sun=new THREE.DirectionalLight(0xffedc1,2.2);sun.position.set(-8,15,8);sun.castShadow=true;scene.add(sun);
+const waterGeo=new THREE.PlaneGeometry(150,150,90,90); waterGeo.rotateX(-Math.PI/2);
+const waterMat=new THREE.MeshStandardMaterial({color:0x087eaa,metalness:.25,roughness:.28,transparent:true,opacity:.94});
+const water=new THREE.Mesh(waterGeo,waterMat);water.position.y=0;water.receiveShadow=true;scene.add(water);
+const pos=waterGeo.attributes.position; const base=[];
+for(let i=0;i<pos.count;i++)base.push([pos.getX(i),pos.getY(i),pos.getZ(i)]);
+// Wooden pier
+const wood=new THREE.MeshStandardMaterial({color:0x8b572f,roughness:.9});
+function box(x,y,z,sx,sy,sz,mat){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+for(let i=0;i<9;i++)box(0,1.05,4+i*.72,4.4,.22,.68,wood);
+for(let x of [-2,2])for(let z of [4,9])box(x,-.45,z,.18,3,.18,wood);
+for(let x of [-2.05,2.05])box(x,1.22,6.8,.18,.28,6.7,new THREE.MeshStandardMaterial({color:0x633e28}));
+const rail=new THREE.MeshStandardMaterial({color:0xb77a42});
+for(let x of [-2.05,2.05]){box(x,1.65,6.8,.12,.12,6.7,rail);for(let z=4;z<10;z+=1.2)box(x,1.42,z,.1,.5,.1,rail)}
+// simple angler silhouette
+const bodyMat=new THREE.MeshStandardMaterial({color:0x17364a});
+let body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.8,4,8),bodyMat);body.position.set(.65,1.8,7.1);scene.add(body);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.23,16,12),new THREE.MeshStandardMaterial({color:0xd7a77d}));head.position.set(.65,2.42,7.1);scene.add(head);
+const rod=box(.95,2.35,5.95,.08,.08,2.8,new THREE.MeshStandardMaterial({color:0x34251b}));rod.rotation.x=-.3;rod.rotation.z=-.3;
+const lineMat=new THREE.LineBasicMaterial({color:0xe7ffff});let lineGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(1.1,2.5,4.8),new THREE.Vector3(1.1,0,1)]);let fishingLine=new THREE.Line(lineGeo,lineMat);scene.add(fishingLine);fishingLine.visible=false;
+// distant islands
+const islandMat=new THREE.MeshStandardMaterial({color:0x315e4d});
+for(let i=0;i<5;i++){let g=new THREE.Mesh(new THREE.ConeGeometry(5+i%2,7+i%3,7),islandMat);g.position.set(-23+i*12,-1.8,-30-(i%2)*5);g.scale.z=1.5;scene.add(g)}
+// clouds
+const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+for(let i=0;i<9;i++){let g=new THREE.Group();for(let j=0;j<4;j++){let c=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10),cloudMat);c.position.set(j*.9,Math.random()*.35,0);c.scale.set(1.3,.65,.8);g.add(c)}g.position.set(-28+i*8,11+(i%3),-25);scene.add(g)}
+const fishNames=['Levrek','Çipura','Lüfer','Palamut','Orkinos','Hamsi','İstavrit','Barbun','Kefal','Sazan','Alabalık','Yayın','Turna','Kılıç Balığı','Müren','Fener Balığı','Dev Kalamar','Mavi Köpekbalığı','Altın Koi','Hayalet Vatoz'];
+const rarity=['Yaygın','Sıradışı','Nadir','Destansı','Efsanevi'];
+const fish=[];for(let i=0;i<250;i++){let name=fishNames[i%fishNames.length];fish.push({id:i+1,name:(i>=20?name+' '+(Math.floor(i/20)+1):name),rarity:rarity[i%5],weight:(.2+((i*37)%180)/10).toFixed(1),value:10+(i%5)*25+(i%7)*3})}
+const rods=Array.from({length:60},(_,i)=>({name:['Kıyı Kamışı','Fırtına Avcısı','Derinlik Mızrağı','Poseidon','Abyss Efsanesi'][i%5]+' '+(Math.floor(i/5)+1),price:i===0?0:100+i*90,power:1+i}));
+let coins=250,caught=0,casting=false,ownedRod=0,inventory=[];
+function update(){document.querySelector('#coins').textContent=coins;document.querySelector('#count').textContent=caught;document.querySelector('#level').textContent=1+Math.floor(caught/5)}
+function toast(t){let el=document.querySelector('#toast');el.textContent=t;el.style.display='block';setTimeout(()=>el.style.display='none',2200)}
+window.castLine=()=>{if(casting)return;casting=true;fishingLine.visible=true;document.querySelector('#cast').textContent='⏳ BEKLE';toast('Misina suya indi... Bir şey oltana yaklaşıyor!');setTimeout(()=>{let f=fish[Math.floor(Math.random()*fish.length)];let rare=f.rarity==='Efsanevi';coins+=f.value;caught++;inventory.push(f);update();document.querySelector('#fishName').textContent=(rare?'✨ ':'🐟 ')+f.name;document.querySelector('#fishInfo').textContent=f.rarity+' • '+f.weight+' kg • +'+f.value+' altın';document.querySelector('#catch').style.display='flex';document.querySelector('#cast').textContent='🎣 OLTA AT';casting=false;fishingLine.visible=false;},2200+Math.random()*1800)};
+window.closeCatch=()=>document.querySelector('#catch').style.display='none';
+window.openPanel=(p)=>{let msg=p==='bag'?`Çantanda ${inventory.length} balık var. `+(inventory.slice(-5).map(x=>x.name).join(', ')||'Henüz balık yok.'):`Olta mağazası: ${rods.slice(0,5).map((r,i)=>`${i+1}. ${r.name} (${r.price} altın)`).join(' • ')}. İlk olta ücretsiz; sonraki geliştirmeler yakında!`;toast(msg)};
+function animate(t){requestAnimationFrame(animate);for(let i=0;i<pos.count;i++){let [x,y,z]=base[i];pos.setY(i,y+Math.sin(x*.22+t*.0012)*.09+Math.cos(z*.18+t*.001)*.06)}pos.needsUpdate=true;waterGeo.computeVertexNormals();camera.position.x=Math.sin(t*.00012)*.25;camera.lookAt(0,1,0);renderer.render(scene,camera)}
+animate(0);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
