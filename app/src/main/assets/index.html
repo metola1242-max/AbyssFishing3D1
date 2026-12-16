@@ -71,14 +71,16 @@ function renderShop(){$("shoplist").innerHTML=rods.slice(0,20).map((r,i)=>`<div 
 function buyRod(i){if(owned.includes(i))return;if(coins<rods[i].price){msg("Yeterli altının yok.");return}coins-=rods[i].price;owned.push(i);persist();renderShop();msg(rods[i].name+" satın alındı!")}
 function renderInventory(){$("invlist").innerHTML=owned.map(i=>`<div class="item"><div class="preview"><span style="font-size:27px;color:${rodColor(i)}">🎣</span></div><div class="itemText"><b>${rods[i].name}</b><small>${rods[i].category}<br>Güç: ${rods[i].power.toFixed(1)} · Şans: ${Math.round(rods[i].luck*100)}%</small></div><button onclick="equipRod(${i})">${currentRod===i?"Kuşanıldı":"Kuşan"}</button></div>`).join("")}
 function equipRod(i){currentRod=i;updateRodModel();persist();renderInventory();msg(rods[i].name+" kuşanıldı!")}
-function renderMarket(){$("fishlist").innerHTML=caught.length?caught.map((f,i)=>`<div class="item"><div class="itemText"><b>${f.name}</b><small>Satış: ${f.value} altın</small></div><button onclick="sellFish(${i})">Sat</button></div>`).join(""):"<p>Henüz balık yakalamadın.</p>"}
+function renderMarket(){$("fishlist").innerHTML=caught.length?caught.map((f,i)=>`<div class="item"><div class="itemText"><b>${f.mutation&&f.mutation!=="Normal"?f.mutation+" ":""}${f.name}</b><small>${f.mutation&&f.mutation!=="Normal"?"Mutasyon x"+f.multiplier+" · ":""}Satış: ${f.value.toLocaleString("tr-TR")} altın</small></div><button onclick="sellFish(${i})">Sat</button></div>`).join(""):"<p>Henüz balık yakalamadın.</p>"}
 function sellFish(i){let f=caught.splice(i,1)[0];coins+=f.value;persist();renderMarket();msg(f.name+" satıldı! +"+f.value+" altın")}
 function sellAll(){if(!caught.length){msg("Satılacak balığın yok.");return}let total=caught.reduce((a,f)=>a+f.value,0);caught=[];coins+=total;persist();renderMarket();msg("Balıkların satıldı! +"+total+" altın")}
 function renderBoat(){$("boatinfo").innerHTML=`<div class="item"><div class="itemText"><b>Tekne seviyesi ${boatLevel+1}</b><small>Geliştirme ücreti: ${((boatLevel+1)*1800).toLocaleString("tr-TR")} altın</small></div></div>`}
 function upgradeBoat(){let cost=(boatLevel+1)*1800;if(coins<cost){msg("Yeterli altının yok.");return}coins-=cost;boatLevel++;persist();renderBoat();applyBoatUpgrade();msg("Teknen geliştirildi!")}
 function gainXP(n){xp+=n;let need=level*100;while(xp>=need){xp-=need;level++;need=level*100;msg("⭐ Seviye atladın! Seviye "+level);if(level>=5&&level<=14){let i=40+level-5;if(!owned.includes(i)){owned.push(i);msg("🏆 Ödül oltası: "+rodNames[i])}}}}
 function awardRod(){let sea=owned.filter(i=>i>=20&&i<40).length;if(sea<20&&Math.random()<.01){let i=20+sea;owned.push(i);msg("🌊 Denizden özel olta buldun: "+rodNames[i])}let leg=owned.filter(i=>i>=50&&i<60).length;if(level>=15&&leg<10&&Math.random()<.0015){let i=50+leg;owned.push(i);msg("✨ EFSANEVİ OLTA: "+rodNames[i])}}
-function catchFish(){const luck=rods[currentRod].luck-1+boatLevel*.025+level*.006;let weights=fishTypes.map(f=>Math.max(.05,100-Math.max(0,f[2]-40)*1.55+luck*20));let total=weights.reduce((a,b)=>a+b,0),roll=Math.random()*total,index=0;for(;index<weights.length-1;index++){roll-=weights[index];if(roll<=0)break}let f=fishTypes[index],value=Math.round(f[1]*(.9+Math.random()*.2));caught.push({name:f[0],value});gainXP(15+Math.floor(value/15));persist();msg(f[2]>=97?"✨ EFSANEVİ BALIK! "+f[0]+" yakaladın!":"🐟 "+f[0]+" yakaladın! Değeri: "+value+" altın");awardRod();persist()}
+const mutations=[{name:"Normal",chance:70,multiplier:1,color:0x000000,glow:0x000000},{name:"Altın",chance:14,multiplier:2,color:0xffc928,glow:0xffa900},{name:"Kristal",chance:7,multiplier:3.5,color:0x70f4ff,glow:0x20cfff},{name:"Alev",chance:4.5,multiplier:5,color:0xff6330,glow:0xff2a00},{name:"Gölge",chance:3,multiplier:8,color:0x49316f,glow:0x7c32d8},{name:"Efsanevi",chance:1.5,multiplier:15,color:0xff70d8,glow:0xff36b7}];
+function rollMutation(){let luck=Math.max(0,rods[currentRod].luck-1)*.45+level*.0015+boatLevel*.008;let weights=mutations.map((m,i)=>i===0?m.chance: m.chance*(1+luck*(i*2.2)));let total=weights.reduce((a,b)=>a+b,0),r=Math.random()*total;for(let i=0;i<weights.length;i++){r-=weights[i];if(r<=0)return mutations[i]}return mutations[0]}
+function catchFish(){const luck=rods[currentRod].luck-1+boatLevel*.025+level*.006;let weights=fishTypes.map(f=>Math.max(.05,100-Math.max(0,f[2]-40)*1.55+luck*20));let total=weights.reduce((a,b)=>a+b,0),roll=Math.random()*total,index=0;for(;index<weights.length-1;index++){roll-=weights[index];if(roll<=0)break}let f=fishTypes[index],base=Math.round(f[1]*(.9+Math.random()*.2)),mutation=rollMutation(),value=Math.round(base*mutation.multiplier);let caughtFish={name:f[0],baseValue:base,value,mutation:mutation.name,multiplier:mutation.multiplier,mutationColor:mutation.name==="Normal"?[0xffa33c,0xffd34e,0x47d5cf,0xf27883,0x9e8bff,0x52d77c][Math.floor(Math.random()*6)]:mutation.color};caught.push(caughtFish);showCaughtFish(caughtFish);gainXP(15+Math.floor(value/15));persist();msg(mutation.name!=="Normal"?"✨ MUTASYON! "+mutation.name+" "+f[0]+" yakaladın! x"+mutation.multiplier+" · "+value+" altın":"🐟 "+f[0]+" yakaladın! Değeri: "+value+" altın");awardRod();persist()}
 
 // THREE SAHNESİ
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x78c9df);scene.fog=new THREE.Fog(0x9acfd5,78,175);
@@ -321,7 +323,13 @@ function updateRodModel(){
  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.045,length,14),mat(c,.3,.35));shaft.rotation.z=-.32;shaft.position.set(0,length*.48,0);rodGroup.add(shaft);
  cyl(rodGroup,0,.17,.04,.085,.095,.48,i%3===0?0x68442e:c,16);
  ball(rodGroup,.12,.43,.13,.17,.17,.10,0x282a32);ball(rodGroup,.12,.43,.22,.08,.08,.035,accent);
- for(let j=0;j<3+(i%5);j++){let ring=cyl(rodGroup,0,.65+j*.24,0,.055,.055,.025,accent,12);ring.rotation.z=-.32}
+ // Makara göbeği, metal yan plakalar, sarılı misina ve krank kolu
+ cyl(rodGroup,.12,.43,.115,.145,.145,.045,0x343b43,24);
+ cyl(rodGroup,.12,.43,.245,.105,.105,.055,accent,24);
+ for(let k=0;k<5;k++){let wrap=cyl(rodGroup,.12,.43,.19+k*.012,.112,.112,.008,k%2?0x27333c:0xb6c1c8,20);wrap.rotation.x=Math.PI/2;}
+ let crank=box(rodGroup,.28,.34,.27,.045,.20,.035,0x303943);crank.rotation.z=-.55;
+ ball(rodGroup,.34,.25,.28,.065,.065,.055,0x252a30);
+ for(let j=0;j<3+(i%5);j++){let ring=cyl(rodGroup,0,.65+j*.24,0,.055,.055,.025,accent,12);ring.rotation.z=-.32;let guide=ball(rodGroup,-.018,.65+j*.24,.018,.052,.052,.018,0xc6d2d7);guide.material=mat(0xc6d2d7,.25,.75)}
  if(i>=20){ball(rodGroup,.04,.78,.07,.09,.09,.08,accent);ball(rodGroup,0,1.02,.045,.10,.07,.05,accent)}
  if(i>=50){let glow=new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:1.7});ball(rodGroup,0,length+.06,0,.11,.14,.11,glow)}
  rodGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,length,0),new THREE.Vector3(.42,-.55,0)]),new THREE.LineBasicMaterial({color:0xffffff})));
@@ -356,6 +364,28 @@ function updateFishingLine(t){
 const fishGroups=[];
 function makeFish(color){const g=new THREE.Group();ball(g,0,0,0,.48,.22,.18,color);const tail=ball(g,-.5,0,0,.22,.2,.06,color);ball(g,.18,.08,.15,.045,.045,.035,0xffffff);ball(g,.19,.08,.18,.02,.025,.02,0x111111);g.userData.tail=tail;return g}
 for(let i=0;i<48;i++){let f=makeFish([0xffa33c,0xffd34e,0x47d5cf,0xf27883,0x9e8bff,0x52d77c][i%6]);f.position.set((Math.random()-.5)*30,-1-Math.random()*3,-7-Math.random()*25);f.userData.phase=Math.random()*6;f.userData.speed=.3+Math.random()*.7;scene.add(f);fishGroups.push(f)}
+// Yakalanan balık için ayrıntılı 3D model ve sudan sıçrama animasyonu
+const caughtFishActors=[];
+function makeDetailedFish(data){
+ const g=new THREE.Group(),mut=mutations.find(m=>m.name===data.mutation)||mutations[0];
+ const baseColor=data.mutationColor||0xe5a94b;
+ const accentColor=data.mutation==="Normal"?baseColor:mut.color;
+ const skin=mat(baseColor,.28,data.mutation==="Altın"?.55:.18);
+ if(data.mutation!=="Normal"){skin.emissive=new THREE.Color(mut.glow);skin.emissiveIntensity=data.mutation==="Efsanevi"?1.15:.55}
+ ball(g,0,0,0,.62,.29,.22,baseColor,skin);
+ const tail=ball(g,-.66,0,0,.28,.27,.055,baseColor,skin);tail.rotation.z=.12;
+ const finMat=mat(data.mutation==="Normal"?0xe9b85f:mut.color,.42,.12);
+ const dorsal=ball(g,-.02,.27,0,.32,.12,.10,accentColor||0xe9b85f,finMat);dorsal.rotation.z=-.08;
+ const lower=ball(g,.02,-.25,0,.24,.09,.08,accentColor||0xe9b85f,finMat);
+ const side=ball(g,-.05,-.02,.19,.22,.12,.035,accentColor||0xe9b85f,finMat);side.rotation.z=-.35;
+ ball(g,.38,.08,.17,.09,.09,.055,0xffffff);ball(g,.405,.08,.215,.043,.05,.025,0x101820);
+ ball(g,.49,-.07,.17,.12,.035,.025,0x3a2520);
+ for(let k=0;k<5;k++)ball(g,-.25+k*.12,.04+Math.sin(k*.8)*.015,.205,.035,.035,.012,0xffffff);
+ if(data.mutation==="Kristal"){for(let k=0;k<5;k++){let shard= new THREE.Mesh(new THREE.OctahedronGeometry(.09),mat(0xb8fbff,.18,.35));shard.position.set(-.32+k*.14,.28+Math.sin(k)*.06,.02);shard.castShadow=true;g.add(shard)}}
+ if(data.mutation==="Efsanevi"){let aura=new THREE.Mesh(new THREE.SphereGeometry(.78,16,12),new THREE.MeshBasicMaterial({color:mut.glow,transparent:true,opacity:.16,side:THREE.BackSide}));g.add(aura)}
+ g.userData.tail=tail;return g;
+}
+function showCaughtFish(data){const g=makeDetailedFish(data);g.position.set(2.0,.45,.35);g.scale.setScalar(.78);scene.add(g);g.userData.start=performance.now()/1000;g.userData.duration=3.8;g.userData.startY=.45;g.userData.tail= g.userData.tail;caughtFishActors.push(g)}
 
 // Kamera dokunmatik kontroller
 let camAngle=0,camPitch=1.12,camDistance=14.4;const camTarget=new THREE.Vector3(0,1.2,0);
@@ -410,6 +440,7 @@ else if(state==="waiting"){clearTimeout(biteTimer);state="idle";$("cast").textCo
 else if(state==="bite"){state="idle";$("cast").textContent="🎣 OLTA AT";bobber.visible=false;setAnim("reel");catchFish()}};
 function animate(){requestAnimationFrame(animate);const t=performance.now()/1000;waterMat.uniforms.uTime.value=t;boat.position.y=.08+Math.sin(t*1.3)*.055;boat.rotation.z=Math.sin(t*.7)*.012;boat.rotation.x=Math.cos(t*.6)*.01;
  fishGroups.forEach(f=>{f.position.x+=Math.sin(t+f.userData.phase)*.003*f.userData.speed;f.position.z+=Math.cos(t*.6+f.userData.phase)*.002;f.position.y+=Math.sin(t*2+f.userData.phase)*.0015;f.rotation.y=Math.sin(t+f.userData.phase)*.15;f.userData.tail.rotation.y=Math.sin(t*7+f.userData.phase)*.6});
+ for(let i=caughtFishActors.length-1;i>=0;i--){let f=caughtFishActors[i],d=t-f.userData.start,u=d/f.userData.duration;if(u>=1){scene.remove(f);f.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.dispose)o.material.dispose()});caughtFishActors.splice(i,1);continue}f.position.y=f.userData.startY+Math.sin(Math.min(1,u)*Math.PI)*2.05- Math.max(0,u-.72)*1.6;f.rotation.z=Math.sin(d*10)*.22;f.rotation.y=Math.sin(d*5)*.28;if(f.userData.tail)f.userData.tail.rotation.y=Math.sin(d*18)*.5;}
  updateCharacter(t);if(bobber.visible)bobber.position.y=.35+Math.sin(t*3)*.07;updateFishingLine(t);renderer.render(scene,camera)}
 animate();applyBoatUpgrade();persist();
 window.addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
