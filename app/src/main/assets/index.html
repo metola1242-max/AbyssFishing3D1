@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Abyss Fishing 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#071e35;font-family:Arial;color:white}
+canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.card{background:#071c32dd;border:1px solid #65d9ef66;border-radius:14px;padding:11px 14px;box-shadow:0 4px 20px #0015}
+#bottom{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:center;gap:10px}
+button{border:1px solid #ffffff55;border-radius:16px;padding:15px 22px;background:linear-gradient(135deg,#12c8e8,#0874b9);color:white;font-weight:bold;font-size:15px}
+#message{position:fixed;bottom:88px;width:100%;text-align:center;text-shadow:0 2px 6px #001}
+#help{position:fixed;top:76px;left:12px;font-size:11px;color:#e5faff;background:#001b2c99;padding:8px;border-radius:10px}
+</style>
+</head>
+<body>
+<div id="hud">
+<div class="card">🎣 ABYSS FISHING 3D<br><small>Seviye 1 · Balıkçı</small></div>
+<div class="card">🪙 <span id="coins">100</span></div>
+</div>
+<div id="help">Parmağınla sürükle: Kamerayı döndür</div>
+<div id="message">Tropik adaya hoş geldin!</div>
+<div id="bottom">
+<button id="cast">🎣 OLTA AT</button>
+<button id="camera">📷 KAMERA</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x79c9ed);
+scene.fog=new THREE.Fog(0x79c9ed,45,125);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,250);
+let angle=0;
+let distance=19;
+camera.position.set(0,10,19);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc9f2ff,0x21434d,2.1));
+const sun=new THREE.DirectionalLight(0xfff0cf,3);
+sun.position.set(-20,30,15);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+scene.add(sun);
+
+const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
+function box(x,y,z,sx,sy,sz,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+}
+function sphere(x,y,z,sx,sy,sz,color){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),mat(color));
+ m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;scene.add(m);return m;
+}
+
+// Derin deniz
+const waterMat=new THREE.MeshStandardMaterial({
+ color:0x087ea5,roughness:.22,metalness:.3,transparent:true,opacity:.94
+});
+const water=new THREE.Mesh(new THREE.PlaneGeometry(220,220,70,70),waterMat);
+water.rotation.x=-Math.PI/2;
+water.position.y=0;
+scene.add(water);
+
+// Ada ve kumsal
+sphere(-15,-.7,-35,20,3,13,0x9b8050);
+sphere(-15,1.1,-35,17,5,11,0x3c9251);
+sphere(-25,2,-40,7,8,6,0x397b49);
+sphere(-5,1,-39,8,5,7,0x438d4e);
+for(let i=0;i<9;i++){
+ let x=-27+Math.random()*23,z=-48+Math.random()*18;
+ box(x,1.5,z,.5,3,.5,0x79502e);
+ const leaves=new THREE.Group();
+ for(let j=0;j<7;j++){
+  const leaf=new THREE.Mesh(new THREE.ConeGeometry(.65,4,6),mat(0x16834d));
+  leaf.position.y=1.4;leaf.rotation.z=Math.PI/2;
+  leaf.rotation.y=j*Math.PI*2/7;
+  leaves.add(leaf);
+ }
+ leaves.position.set(x,3,z);scene.add(leaves);
+}
+for(let i=0;i<10;i++){
+ sphere(-35+Math.random()*38,.2,-35+Math.random()*20,1+Math.random()*2,.7,1.2,0x777b79);
+}
+
+// Uzak dağlar
+for(let i=0;i<12;i++){
+ const mountain=new THREE.Mesh(new THREE.ConeGeometry(8+Math.random()*8,17+Math.random()*12,5),mat(0x577d80));
+ mountain.position.set(-65+i*12,8,-90-Math.random()*12);
+ scene.add(mountain);
+}
+
+// İskele
+for(let x=-4;x<=4;x+=2){
+ for(let z=-8;z<=2;z+=2){
+  box(x,-.35,z,.25,1,.25,0x52351f);
+ }
+}
+box(0,.25,-3,9,.5,12,0x936039);
+for(let i=0;i<12;i++){
+ box(-4.4+i*.8,.53,3,.7,.12,.18,0xb47c4d);
+}
+
+// Tekne
+const boat=new THREE.Group();
+const hull=new THREE.Mesh(new THREE.BoxGeometry(3,.65,6),mat(0x9b4f28));
+hull.scale.set(1,.8,1);boat.add(hull);
+const top=new THREE.Mesh(new THREE.BoxGeometry(2.7,.3,4.8),mat(0xe6c18a));
+top.position.y=.4;boat.add(top);
+const mast=box(0,0,0,.15,2.6,.15,0x55321d);mast.position.set(0,1.5,0);
+boat.add(mast);mast.position.set(0,1.5,0);
+const sail=new THREE.Mesh(new THREE.PlaneGeometry(2,1.8),new THREE.MeshStandardMaterial({color:0xf3e5bc,side:THREE.DoubleSide}));
+sail.position.set(0,2.2,0);boat.add(sail);
+boat.position.set(8,.3,-12);boat.rotation.y=-.6;scene.add(boat);
+
+// Balıkçı
+const person=new THREE.Group();
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.4,.9,5,12),mat(0x174e80));
+torso.position.y=1.7;person.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.3,20,16),mat(0xd9a77d));
+head.position.y=2.5;person.add(head);
+const hat=new THREE.Mesh(new THREE.CylinderGeometry(.4,.32,.16,16),mat(0xe3b54e));
+hat.position.y=2.82;person.add(hat);
+const rod=new THREE.Mesh(new THREE.CylinderGeometry(.025,.045,4,8),mat(0x4c3420));
+rod.position.set(1.1,2.4,-1.4);rod.rotation.x=-.7;rod.rotation.z=-.45;person.add(rod);
+person.position.set(0,.5,1);scene.add(person);
+
+// Su altı balıkları
+const fishes=[];
+const colors=[0xffb52e,0x23d3d1,0xff596d,0x9e7bff,0xf4e9a5,0x47a6ff];
+for(let i=0;i<28;i++){
+ const group=new THREE.Group();
+ const color=colors[i%colors.length];
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),mat(color,.35));
+ body.scale.set(1.5,.7,.65);group.add(body);
+ const tail=new THREE.Mesh(new THREE.ConeGeometry(.28,.65,5),mat(color));
+ tail.rotation.z=Math.PI/2;tail.position.x=-.7;group.add(tail);
+ group.position.set((Math.random()-.5)*34,-1.5-Math.random()*5,-10-Math.random()*28);
+ group.userData.speed=.008+Math.random()*.018;
+ scene.add(group);fishes.push(group);
+}
+
+// Bulutlar
+const clouds=[];
+for(let i=0;i<14;i++){
+ const g=new THREE.Group();
+ for(let j=0;j<5;j++){
+  const c=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),new THREE.MeshStandardMaterial({color:0xffffff}));
+  c.position.set(j*1.3,Math.random()*.7,Math.random()*.5);
+  c.scale.set(1.5,.7,1);g.add(c);
+ }
+ g.position.set(-45+Math.random()*90,17+Math.random()*9,-50-Math.random()*35);
+ scene.add(g);clouds.push(g);
+}
+
+// Kamera hareketi
+let dragging=false,lastX=0;
+renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX});
+window.addEventListener("pointerup",()=>dragging=false);
+window.addEventListener("pointermove",e=>{
+ if(!dragging)return;
+ angle+=(e.clientX-lastX)*.006;
+ lastX=e.clientX;
+});
+let coins=100,casting=false;
+const names=["Levrek","Çipura","Lüfer","Palamut","Orkinos","Sazan","Alabalık","Kılıç Balığı","Mercan","Barbun"];
+document.getElementById("cast").onclick=()=>{
+ if(casting)return;
+ casting=true;
+ document.getElementById("message").textContent="🌊 Oltan derin sularda...";
+ setTimeout(()=>{
+  const name=names[Math.floor(Math.random()*names.length)];
+  const rare=Math.random()<.08;
+  const gain=rare?100:10;
+  coins+=gain;
+  document.getElementById("coins").textContent=coins;
+  document.getElementById("message").textContent=rare?"✨ EFSANEVİ "+name+"! +"+gain+" 🪙":"🐟 "+name+" yakaladın! +"+gain+" 🪙";
+  casting=false;
+ },2500);
+};
+document.getElementById("camera").onclick=()=>{
+ distance=distance===19?28:19;
+ document.getElementById("message").textContent="Kamera görünümü değiştirildi";
+};
+
+function animate(t){
+ requestAnimationFrame(animate);
+ const time=t*.001;
+ water.position.y=Math.sin(time*1.5)*.07;
+ fishes.forEach(f=>{
+  f.position.x+=f.userData.speed;
+  f.position.y+=Math.sin(time*2+f.position.z)*.003;
+  if(f.position.x>19)f.position.x=-19;
+ });
+ clouds.forEach(c=>{c.position.x+=.002;if(c.position.x>55)c.position.x=-55});
+ boat.position.y=.3+Math.sin(time*1.4)*.12;
+ const target=new THREE.Vector3(0,2,0);
+ camera.position.set(Math.sin(angle)*distance,8+Math.sin(angle*.5)*2,Math.cos(angle)*distance);
+ camera.lookAt(target);
+ renderer.render(scene,camera);
+}
+animate(0);
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
